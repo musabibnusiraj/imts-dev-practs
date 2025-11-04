@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AJAX Form Submission</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+
+        .form-container {
+            background-color: #f9f9f9;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: inline-block;
+            width: 100px;
+            font-weight: bold;
+        }
+
+        input[type="text"],
+        input[type="email"] {
+            width: 200px;
+            padding: 5px;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+        }
+
+        input[type="submit"] {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        input[type="submit"]:hover {
+            background-color: #45a049;
+        }
+
+        #message {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 3px;
+        }
+
+        .success {
+            background-color: #dff0d8;
+            color: #3c763d;
+            border: 1px solid #d6e9c6;
+        }
+
+        .error {
+            background-color: #f2dede;
+            color: #a94442;
+            border: 1px solid #ebccd1;
+        }
+
+        .loading {
+            background-color: #d9edf7;
+            color: #31708f;
+            border: 1px solid #bce8f1;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th,
+        td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #f2f2f2;
+            font-weight: bold;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+
+        .table-container {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>User Management System</h1>
+
+    <div class="form-container">
+        <h2>Add New User</h2>
+        <div id="message"></div>
+
+        <form id="userForm">
+            <div class="form-group">
+                <label for="firstname">Firstname:</label>
+                <input type="text" id="firstname" name="firstname" required>
+            </div>
+
+            <div class="form-group">
+                <label for="lastname">Lastname:</label>
+                <input type="text" id="lastname" name="lastname" required>
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email:</label>
+                <input type="email" id="email" name="email" required>
+            </div>
+
+            <div class="form-group">
+                <input type="submit" value="Add User">
+            </div>
+        </form>
+    </div>
+
+    <div class="table-container">
+        <h2>Users List</h2>
+        <div id="userTable">
+            <p>Loading users...</p>
+        </div>
+    </div>
+
+    <script>
+        $(document).ready(function () {
+            // Load users table on page load
+            loadUsers();
+
+            // Handle form submission
+            $('#userForm').on('submit', function (e) {
+                e.preventDefault(); // Prevent the default form submission
+
+                // Get form data
+                var formData = $(this).serialize() + '&ajax=1';
+
+                // Show loading message
+                $('#message').html('<div class="loading">Submitting...</div>');
+
+                // Fetch request to submit form
+                fetch('create.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: formData
+                })
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('Network response was not ok');
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        if (data.success) {
+                            $('#message').html('<div class="success">' + data.message + '</div>');
+                            $('#userForm')[0].reset(); // Reset the form
+
+                            // Reload the table to show new data
+                            loadUsers();
+                        } else {
+                            $('#message').html('<div class="error">' + data.message + '</div>');
+                        }
+                    })
+                    .catch(error => {
+                        $('#message').html('<div class="error">An error occurred while submitting the form.</div>');
+                    });
+            });
+
+            // Function to load users table
+            function loadUsers() {
+                fetch('get-users.php')
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('Network response was not ok');
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        if (data.success) {
+                            var tableHtml = '<table>' +
+                                '<tr>' +
+                                '<th>ID</th>' +
+                                '<th>Firstname</th>' +
+                                '<th>Lastname</th>' +
+                                '<th>Email</th>' +
+                                '<th>Registration Date</th>' +
+                                '</tr>';
+
+                            if (data.data.length > 0) {
+                                $.each(data.data, function (index, user) {
+                                    tableHtml += '<tr>' +
+                                        '<td>' + user.id + '</td>' +
+                                        '<td>' + user.firstname + '</td>' +
+                                        '<td>' + user.lastname + '</td>' +
+                                        '<td>' + user.email + '</td>' +
+                                        '<td>' + user.reg_date + '</td>' +
+                                        '</tr>';
+                                });
+                            } else {
+                                tableHtml += '<tr><td colspan="5">No users found</td></tr>';
+                            }
+
+                            tableHtml += '</table>';
+                            $('#userTable').html(tableHtml);
+                        } else {
+                            $('#userTable').html('<div class="error">' + data.message + '</div>');
+                        }
+                    })
+                    .catch(error => {
+                        $('#userTable').html('<div class="error">An error occurred while loading users.</div>');
+                    });
+            }
+        });
+    </script>
+</body>
+
+</html>
